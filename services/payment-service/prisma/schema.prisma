@@ -1,0 +1,101 @@
+// Payment Service schema (docs/DATA_MODEL.md §4)
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentPurpose {
+  NEW_POLICY
+  RENEWAL
+  PREMIUM
+}
+
+enum PaymentStatus {
+  CREATED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  CARD
+  UPI
+  NETBANKING
+}
+
+enum RefundStatus {
+  SUCCEEDED
+  FAILED
+}
+
+model Payment {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentNumber   String         @unique @map("payment_number")
+  userId          String         @map("user_id") @db.Uuid
+  userEmail       String?        @map("user_email")
+  userName        String?        @map("user_name")
+  purpose         PaymentPurpose
+  applicationId   String?        @map("application_id") @db.Uuid
+  policyId        String?        @map("policy_id") @db.Uuid
+  description     String?
+  amount          Decimal        @db.Decimal(12, 2)
+  currency        String         @default("INR") @db.Char(3)
+  status          PaymentStatus  @default(CREATED)
+  method          PaymentMethod?
+  methodDetails   Json?          @map("method_details")
+  gatewayTxnId    String?        @map("gateway_txn_id")
+  failureReason   String?        @map("failure_reason")
+  idempotencyKey  String         @map("idempotency_key")
+  receiptBlobPath String?        @map("receipt_blob_path")
+  completedAt     DateTime?      @map("completed_at") @db.Timestamptz
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  refunds Refund[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([userId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Refund {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paymentId     String       @map("payment_id") @db.Uuid
+  amount        Decimal      @db.Decimal(12, 2)
+  reason        String
+  status        RefundStatus @default(SUCCEEDED)
+  initiatedBy   String       @map("initiated_by")
+  sourceEventId String?      @unique @map("source_event_id")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+model ProcessedEvent {
+  eventId     String   @id @map("event_id")
+  eventType   String   @map("event_type")
+  processedAt DateTime @default(now()) @map("processed_at") @db.Timestamptz
+
+  @@map("processed_events")
+}
+
+model Counter {
+  id  String @id
+  seq Int    @default(0)
+
+  @@map("counters")
+}

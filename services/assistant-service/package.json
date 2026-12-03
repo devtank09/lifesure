@@ -1,0 +1,27 @@
+{
+  "name": "@lifesure/assistant-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch-path=src --watch-path=../../packages src/index.js",
+    "start": "node src/index.js",
+    "start:docker": "node src/index.js",
+    "ingest": "node src/scripts/ingest.js",
+    "docs:generate": "node scripts/generate-policy-docs.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/search-documents": "^12.2.0",
+    "@lifesure/auth": "*",
+    "@lifesure/common": "*",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "openai": "^6.0.0",
+    "unpdf": "^1.4.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "pdfkit": "^0.17.2"
+  }
+}

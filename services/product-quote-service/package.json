@@ -1,0 +1,21 @@
+{
+  "name": "@lifesure/product-quote-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch-path=src --watch-path=../../packages src/index.js",
+    "start": "node src/index.js",
+    "start:docker": "node src/index.js",
+    "db:seed": "node src/seed/run-seed.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifesure/auth": "*",
+    "@lifesure/common": "*",
+    "@lifesure/messaging": "*",
+    "express": "^5.1.0",
+    "mongoose": "^8.19.0",
+    "zod": "^4.1.12"
+  }
+}

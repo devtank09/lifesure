@@ -1,0 +1,30 @@
+{
+  "name": "@lifesure/user-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "node --watch-path=src --watch-path=../../packages src/index.js",
+    "start": "node src/index.js",
+    "start:docker": "prisma migrate deploy && node src/index.js",
+    "db:migrate": "node ../../scripts/with-env.mjs user-service prisma migrate deploy",
+    "db:migrate:dev": "node ../../scripts/with-env.mjs user-service prisma migrate dev",
+    "db:seed": "node prisma/seed.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifesure/auth": "*",
+    "@lifesure/common": "*",
+    "@lifesure/messaging": "*",
+    "@lifesure/storage": "*",
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "prisma": "^6.19.0",
+    "zod": "^4.1.12"
+  }
+}

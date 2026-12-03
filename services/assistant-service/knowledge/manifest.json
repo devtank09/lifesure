@@ -1,0 +1,23 @@
+{
+  "description": "Documents ingested by the Policy Q&A assistant. Files in this folder that are not listed here are ingested with defaults (title = file name, insuranceType = GENERAL).",
+  "documents": [
+    {
+      "file": "family-health-shield-policy-wording.pdf",
+      "title": "Family Health Shield - Policy Wording",
+      "insuranceType": "HEALTH",
+      "productCode": "HEALTH_FAMILY_SHIELD"
+    },
+    {
+      "file": "lifeprotect-term-plan-policy-wording.pdf",
+      "title": "LifeProtect Term Plan - Policy Wording",
+      "insuranceType": "TERM_LIFE",
+      "productCode": "TERM_LIFE_PROTECT"
+    },
+    {
+      "file": "securedrive-motor-policy-wording.pdf",
+      "title": "SecureDrive Motor - Policy Wording",
+      "insuranceType": "MOTOR",
+      "productCode": "MOTOR_SECURE_DRIVE"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@lifesure/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch-path=src --watch-path=../packages src/index.js",
+    "start": "node src/index.js",
+    "start:docker": "node src/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@lifesure/common": "*",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "cors": "^2.8.5",
+    "http-proxy-middleware": "^3.0.5",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^4.1.12"
+  }
+}

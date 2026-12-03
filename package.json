@@ -1,0 +1,44 @@
+{
+  "name": "lifesure",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LifeSure - insurance platform built as microservices (learning project)",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "gateway",
+    "services/*",
+    "frontend"
+  ],
+  "scripts": {
+    "env:init": "node scripts/env-init.mjs",
+    "infra:up": "docker compose --profile infra up -d",
+    "infra:down": "docker compose --profile infra down",
+    "db:migrate": "npm run db:migrate --workspaces --if-present",
+    "db:seed": "npm run db:seed --workspaces --if-present",
+    "dev": "concurrently -k -n gateway,user,product,policy,payment,claims,notify,assist,web -c gray,blue,magenta,cyan,green,yellow,red,blueBright,white \"npm:dev -w gateway\" \"npm:dev -w services/user-service\" \"npm:dev -w services/product-quote-service\" \"npm:dev -w services/policy-service\" \"npm:dev -w services/payment-service\" \"npm:dev -w services/claims-service\" \"npm:dev -w services/notification-service\" \"npm:dev -w services/assistant-service\" \"npm:dev -w frontend\"",
+    "ingest": "npm run ingest -w services/assistant-service",
+    "test": "npm test --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0",
+    "pino-pretty": "^13.1.2",
+    "prettier": "^3.6.2",
+    "supertest": "^7.1.4",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@prisma/client@6.19.3": true,
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true
+  }
+}

@@ -1,0 +1,210 @@
+# LifeSure: one compose file for the laptop and the Azure VM.
+#   Infra only (dev mode):  docker compose --profile infra up -d
+#   Everything:             docker compose --profile infra --profile apps up -d --build
+# Only the "web" container is reachable from outside the machine. Everything else binds to 127.0.0.1.
+
+name: lifesure
+
+x-backend: &backend
+  restart: unless-stopped
+  init: true
+  profiles: [apps]
+  depends_on:
+    postgres: { condition: service_healthy }
+    mongo: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+    azurite: { condition: service_started }
+
+x-common-env: &common-env
+  NODE_ENV: ${NODE_ENV:-production}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-lifesure}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}@rabbitmq:5672
+  BLOB_CONNECTION_STRING: ${BLOB_CONNECTION_STRING:-DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;}
+  USER_SERVICE_URL: http://user-service:4001
+  PRODUCT_SERVICE_URL: http://product-quote-service:4002
+  POLICY_SERVICE_URL: http://policy-service:4003
+  PAYMENT_SERVICE_URL: http://payment-service:4004
+  CLAIMS_SERVICE_URL: http://claims-service:4005
+  NOTIFICATION_SERVICE_URL: http://notification-service:4006
+  ASSISTANT_SERVICE_URL: http://assistant-service:4007
+
+services:
+  # ------------------------------------------------------------------ infra
+  postgres:
+    image: postgres:17-alpine
+    profiles: [infra]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lifesure}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/docker/postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports: ['127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER}']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:8
+    profiles: [infra]
+    restart: unless-stopped
+    volumes: [mongodata:/data/db]
+    ports: ['127.0.0.1:27017:27017']
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    profiles: [infra]
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-lifesure}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env}
+    volumes: [rabbitdata:/var/lib/rabbitmq]
+    ports: ['127.0.0.1:5672:5672', '127.0.0.1:15672:15672']
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    profiles: [infra]
+    restart: unless-stopped
+    command: azurite-blob --blobHost 0.0.0.0 --location /data --skipApiVersionCheck
+    volumes: [blobdata:/data]
+    ports: ['127.0.0.1:10000:10000']
+
+  mailpit:
+    image: axllent/mailpit
+    profiles: [infra]
+    restart: unless-stopped
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
+
+  # ------------------------------------------------------------------ apps
+  gateway:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: gateway } }
+    environment:
+      <<: *common-env
+      PORT: 8080
+      SERVICE_NAME: gateway
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      TRUST_PROXY: 1
+    ports: ['127.0.0.1:8080:8080']
+
+  user-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/user-service } }
+    environment:
+      <<: *common-env
+      PORT: 4001
+      SERVICE_NAME: user-service
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifesure}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/lifesure_users
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+
+  product-quote-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/product-quote-service } }
+    environment:
+      <<: *common-env
+      PORT: 4002
+      SERVICE_NAME: product-quote-service
+      MONGO_URL: mongodb://mongo:27017/lifesure_products
+
+  policy-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/policy-service } }
+    environment:
+      <<: *common-env
+      PORT: 4003
+      SERVICE_NAME: policy-service
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifesure}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/lifesure_policies
+      CRON_ENABLED: 'true'
+      # true lets you run the daily jobs on demand (POST /internal/jobs/:name/run, internal key required)
+      ALLOW_JOB_TRIGGER: ${ALLOW_JOB_TRIGGER:-false}
+      FREE_LOOK_DAYS: 15
+
+  payment-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/payment-service } }
+    environment:
+      <<: *common-env
+      PORT: 4004
+      SERVICE_NAME: payment-service
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifesure}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/lifesure_payments
+      MOCK_GATEWAY_DELAY_MS: 1000
+
+  claims-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/claims-service } }
+    environment:
+      <<: *common-env
+      PORT: 4005
+      SERVICE_NAME: claims-service
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lifesure}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/lifesure_claims
+
+  notification-service:
+    <<: *backend
+    build: { context: ., args: { APP_DIR: services/notification-service } }
+    environment:
+      <<: *common-env
+      PORT: 4006
+      SERVICE_NAME: notification-service
+      MONGO_URL: mongodb://mongo:27017/lifesure_notifications
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-LifeSure <no-reply@lifesure.local>}
+      # Base URL used in email links
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+
+  # Policy Q&A assistant (RAG). No local database: chunks and vectors live in Azure AI Search (ADR-022).
+  # Load the documents once: docker compose exec assistant-service npm run ingest
+  assistant-service:
+    <<: *backend
+    depends_on: {}
+    build: { context: ., args: { APP_DIR: services/assistant-service } }
+    environment:
+      <<: *common-env
+      PORT: 4007
+      SERVICE_NAME: assistant-service
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_CHAT_DEPLOYMENT: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-}
+      AZURE_OPENAI_EMBEDDING_DIMENSIONS: ${AZURE_OPENAI_EMBEDDING_DIMENSIONS:-1536}
+      AZURE_SEARCH_ENDPOINT: ${AZURE_SEARCH_ENDPOINT:-}
+      AZURE_SEARCH_API_KEY: ${AZURE_SEARCH_API_KEY:-}
+      AZURE_SEARCH_INDEX: ${AZURE_SEARCH_INDEX:-lifesure-policy-docs}
+
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    profiles: [apps]
+    restart: unless-stopped
+    depends_on: [gateway]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ['80:80', '443:443']
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  mongodata:
+  rabbitdata:
+  blobdata:
+  caddy_data:
+  caddy_config:

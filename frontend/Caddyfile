@@ -1,0 +1,26 @@
+# Production web server (docker "web" service).
+# SITE_ADDRESS=:80 -> plain HTTP. SITE_ADDRESS=<dns name> -> automatic HTTPS via Let's Encrypt.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# API -> gateway (same origin as the React app)
+	handle /api/* {
+		reverse_proxy gateway:8080
+	}
+
+	# React single-page app
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	}
+}

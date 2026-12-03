@@ -1,0 +1,12 @@
+{
+  "name": "@lifesure/storage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@azure/storage-blob": "^12.29.1"
+  }
+}

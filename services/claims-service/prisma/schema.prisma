@@ -1,0 +1,99 @@
+// Claims Service schema (docs/DATA_MODEL.md §5)
+
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+  SETTLED
+  WITHDRAWN
+}
+
+model Claim {
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  claimNumber         String      @unique @map("claim_number")
+  policyId            String      @map("policy_id") @db.Uuid
+  policyNumber        String      @map("policy_number")
+  productName         String      @map("product_name")
+  userId              String      @map("user_id") @db.Uuid
+  userEmail           String      @map("user_email")
+  userName            String      @map("user_name")
+  filedBy             String      @map("filed_by") @db.Uuid
+  onBehalfOfNominee   Boolean     @default(false) @map("on_behalf_of_nominee")
+  insuranceType       String      @map("insurance_type")
+  claimType           String      @map("claim_type")
+  incidentDate        DateTime    @map("incident_date") @db.Date
+  description         String
+  claimedAmount       Decimal     @map("claimed_amount") @db.Decimal(14, 2)
+  approvedAmount      Decimal?    @map("approved_amount") @db.Decimal(14, 2)
+  status              ClaimStatus @default(SUBMITTED)
+  assignedTo          String?     @map("assigned_to") @db.Uuid
+  typeDetails         Json        @default("{}") @map("type_details")
+  payeeDetails        Json        @default("{}") @map("payee_details")
+  settlementReference String?     @map("settlement_reference")
+  rejectionReason     String?     @map("rejection_reason")
+  settledAt           DateTime?   @map("settled_at") @db.Timestamptz
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  documents ClaimDocument[]
+  history   ClaimStatusHistory[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([policyId])
+  @@map("claims")
+}
+
+model ClaimDocument {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  claimId    String   @map("claim_id") @db.Uuid
+  docType    String   @map("doc_type")
+  fileName   String   @map("file_name")
+  mimeType   String   @map("mime_type")
+  sizeBytes  Int      @map("size_bytes")
+  blobPath   String   @map("blob_path")
+  uploadedBy String   @map("uploaded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+  @@map("claim_documents")
+}
+
+model ClaimStatusHistory {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  claimId    String       @map("claim_id") @db.Uuid
+  fromStatus ClaimStatus? @map("from_status")
+  toStatus   ClaimStatus  @map("to_status")
+  note       String?
+  changedBy  String       @map("changed_by") @db.Uuid
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  claim Claim @relation(fields: [claimId], references: [id], onDelete: Cascade)
+
+  @@index([claimId])
+  @@map("claim_status_history")
+}
+
+// Yearly counters for CLM-YYYY-000001
+model Counter {
+  id  String @id
+  seq Int    @default(0)
+
+  @@map("counters")
+}

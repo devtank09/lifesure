@@ -1,0 +1,26 @@
+{
+  "name": "@lifesure/payment-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "node --watch-path=src --watch-path=../../packages src/index.js",
+    "start": "node src/index.js",
+    "start:docker": "prisma migrate deploy && node src/index.js",
+    "test": "vitest run",
+    "db:migrate": "node ../../scripts/with-env.mjs payment-service prisma migrate deploy",
+    "db:migrate:dev": "node ../../scripts/with-env.mjs payment-service prisma migrate dev"
+  },
+  "dependencies": {
+    "@lifesure/auth": "*",
+    "@lifesure/common": "*",
+    "@lifesure/messaging": "*",
+    "@lifesure/storage": "*",
+    "@prisma/client": "^6.19.0",
+    "express": "^5.1.0",
+    "pdfkit": "^0.17.2",
+    "prisma": "^6.19.0",
+    "zod": "^4.1.12"
+  }
+}

@@ -1,0 +1,25 @@
+node_modules/
+dist/
+coverage/
+# Secrets: the single root .env (ADR-023) and anything like it. Only the template is committed.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.crt
+.azure/
+.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Prisma clients are generated per service
+**/src/generated/
